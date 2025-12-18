@@ -1,81 +1,92 @@
-import React, { useState, useCallback } from "react";
-import ReactFlow, {
-  Background,
-  Controls,
-  MiniMap,
-  applyNodeChanges,
-  applyEdgeChanges,
-  Node,
-  Edge,
-  NodeChange,
-  EdgeChange
-} from "reactflow";
+import { useState, useEffect } from 'react';
+import ReactFlow, { Position } from 'reactflow';
 import 'reactflow/dist/style.css';
 
-const initialNodes: Node[] = [
-  { id: "1", data: { label: "Interface Manager" }, position: { x: 50, y: 50 }, style: { background: "gray", color: "#fff", padding: 10 } },
-  { id: "2", data: { label: "Routing" }, position: { x: 250, y: 50 }, style: { background: "gray", color: "#fff", padding: 10 } },
-  { id: "3", data: { label: "Target Invocation" }, position: { x: 450, y: 50 }, style: { background: "gray", color: "#fff", padding: 10 } },
-  { id: "4", data: { label: "Response Collection" }, position: { x: 650, y: 50 }, style: { background: "gray", color: "#fff", padding: 10 } },
-];
-
-const initialEdges: Edge[] = [
-  { id: "e1-2", source: "1", target: "2", animated: true },
-  { id: "e2-3", source: "2", target: "3", animated: true },
-  { id: "e3-4", source: "3", target: "4", animated: true },
-  { id: "e4-1", source: "4", target: "1", animated: true }, // loop back
-];
+const testCases = ['TC-01', 'TC-02', 'TC-03', 'TC-04', 'TC-05'];
+const stages = ['Interface', 'Target', 'Response', 'DB'];
 
 export default function ExecutionFlow() {
-  const [nodes, setNodes] = useState<Node[]>(initialNodes);
-  const [edges, setEdges] = useState<Edge[]>(initialEdges);
+  const [activeTC, setActiveTC] = useState(0);
+  const [activeStage, setActiveStage] = useState(-1);
 
-  const onNodesChange = useCallback(
-    (changes: NodeChange[]) => setNodes((nds) => applyNodeChanges(changes, nds)),
-    []
-  );
+  useEffect(() => {
+    const run = async () => {
+      for (let tc = 0; tc < testCases.length; tc++) {
+        setActiveTC(tc);
 
-  const onEdgesChange = useCallback(
-    (changes: EdgeChange[]) => setEdges((eds) => applyEdgeChanges(changes, eds)),
-    []
-  );
+        for (let s = 0; s < stages.length; s++) {
+          setActiveStage(s);
+          await new Promise((r) => setTimeout(r, 800));
+        }
 
-  const startRun = async () => {
-  for (let i = 0; i < nodes.length; i++) {
-    setNodes((nds) =>
-      nds.map((n, idx) => ({
-        ...n,
-        style: { ...(n.style || {}), background: idx === i ? "orange" : (n.style?.background || "gray") },
-      }))
-    );
+        setActiveStage(-1); // reset pipeline
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    };
 
-    await new Promise((res) => setTimeout(res, 1000));
+    run();
+  }, []);
 
-    setNodes((nds) =>
-      nds.map((n, idx) => ({
-        ...n,
-        style: { ...(n.style || {}), background: idx === i ? "green" : (n.style?.background || "gray") },
-      }))
-    );
-  }
-};
+  const nodes = [
+    // Test case list
+    ...testCases.map((tc, i) => ({
+      id: `tc-${i}`,
+      position: { x: 0, y: i * 70 },
+      data: {
+        label:
+          i < activeTC
+            ? `✓ ${tc}`
+            : i === activeTC
+            ? `▶ ${tc}`
+            : tc,
+      },
+      style: {
+        background:
+          i < activeTC ? '#22C55E' : i === activeTC ? '#FB923C' : '#E5E7EB',
+        padding: 8,
+        width: 120,
+      },
+    })),
+
+    // Pipeline
+    ...stages.map((stage, i) => ({
+      id: `stage-${i}`,
+      position: { x: 300 + i * 160, y: 140 },
+      data: { label: stage },
+      targetPosition: Position.Left,
+      sourcePosition: Position.Right,
+      style: {
+        background:
+          i < activeStage
+            ? '#22C55E'
+            : i === activeStage
+            ? '#FB923C'
+            : '#E5E7EB',
+        padding: 10,
+        width: 130,
+        textAlign: 'center',
+      },
+    })),
+  ];
+
+  const edges = [
+    {
+      id: 'tc-pointer',
+      source: `tc-${activeTC}`,
+      target: 'stage-0',
+      animated: true,
+    },
+    ...stages.slice(1).map((_, i) => ({
+      id: `e-${i}`,
+      source: `stage-${i}`,
+      target: `stage-${i + 1}`,
+      animated: true,
+    })),
+  ];
 
   return (
-    <div style={{ height: 300, width: "100%" }}>
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        fitView
-      >
-        <Background />
-        <Controls />
-        <MiniMap nodeColor={(n: Node) => n.style?.background as string} />
-      </ReactFlow>
-      <button onClick={startRun} style={{ marginTop: 10, padding: "8px 16px" }}>
-        Start Run
-      </button>
+    <div style={{ width: '100vw', height: '100vh' }}>
+      <ReactFlow nodes={nodes} edges={edges} fitView />
     </div>
   );
 }
