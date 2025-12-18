@@ -1,92 +1,151 @@
 import { useState, useEffect } from 'react';
-import ReactFlow, { Position } from 'reactflow';
-import 'reactflow/dist/style.css';
+import {
+  ArrowRightLeft,
+  Target,
+  Inbox,
+  Database,
+} from 'lucide-react';
 
-const testCases = ['TC-01', 'TC-02', 'TC-03', 'TC-04', 'TC-05'];
-const stages = ['Interface', 'Target', 'Response', 'DB'];
+const TOTAL_TEST_CASES = 120;
+
+const steps = [
+  { id: 1, label: 'Interface', icon: ArrowRightLeft },
+  { id: 2, label: 'Target', icon: Target },
+  { id: 3, label: 'Response', icon: Inbox },
+  { id: 4, label: 'Storage', icon: Database },
+];
+
+type StepStatus = 'pending' | 'running' | 'done';
 
 export default function ExecutionFlow() {
-  const [activeTC, setActiveTC] = useState(0);
-  const [activeStage, setActiveStage] = useState(-1);
+  const [currentTestCase, setCurrentTestCase] = useState(1);
+  const [currentStep, setCurrentStep] = useState<number | null>(null);
+  const [running, setRunning] = useState(false);
+
+  const progressPercent = Math.round(
+    ((currentTestCase - 1) / TOTAL_TEST_CASES) * 100
+  );
 
   useEffect(() => {
-    const run = async () => {
-      for (let tc = 0; tc < testCases.length; tc++) {
-        setActiveTC(tc);
+    if (!running) return;
 
-        for (let s = 0; s < stages.length; s++) {
-          setActiveStage(s);
-          await new Promise((r) => setTimeout(r, 800));
+    let stepIndex = 0;
+
+    const runSteps = async () => {
+      while (currentTestCase <= TOTAL_TEST_CASES) {
+        for (stepIndex = 1; stepIndex <= steps.length; stepIndex++) {
+          setCurrentStep(stepIndex);
+          await delay(800);
         }
 
-        setActiveStage(-1); // reset pipeline
-        await new Promise((r) => setTimeout(r, 400));
+        // brief reset pause
+        setCurrentStep(null);
+        await delay(400);
+
+        setCurrentTestCase((tc) => tc + 1);
       }
+
+      setRunning(false);
     };
 
-    run();
-  }, []);
+    runSteps();
+  }, [running]);
 
-  const nodes = [
-    // Test case list
-    ...testCases.map((tc, i) => ({
-      id: `tc-${i}`,
-      position: { x: 0, y: i * 70 },
-      data: {
-        label:
-          i < activeTC
-            ? `✓ ${tc}`
-            : i === activeTC
-            ? `▶ ${tc}`
-            : tc,
-      },
-      style: {
-        background:
-          i < activeTC ? '#22C55E' : i === activeTC ? '#FB923C' : '#E5E7EB',
-        padding: 8,
-        width: 120,
-      },
-    })),
-
-    // Pipeline
-    ...stages.map((stage, i) => ({
-      id: `stage-${i}`,
-      position: { x: 300 + i * 160, y: 140 },
-      data: { label: stage },
-      targetPosition: Position.Left,
-      sourcePosition: Position.Right,
-      style: {
-        background:
-          i < activeStage
-            ? '#22C55E'
-            : i === activeStage
-            ? '#FB923C'
-            : '#E5E7EB',
-        padding: 10,
-        width: 130,
-        textAlign: 'center',
-      },
-    })),
-  ];
-
-  const edges = [
-    {
-      id: 'tc-pointer',
-      source: `tc-${activeTC}`,
-      target: 'stage-0',
-      animated: true,
-    },
-    ...stages.slice(1).map((_, i) => ({
-      id: `e-${i}`,
-      source: `stage-${i}`,
-      target: `stage-${i + 1}`,
-      animated: true,
-    })),
-  ];
+  const getStepStatus = (stepId: number): StepStatus => {
+    if (currentStep === null) return 'pending';
+    if (stepId < currentStep) return 'done';
+    if (stepId === currentStep) return 'running';
+    return 'pending';
+  };
 
   return (
-    <div style={{ width: '100vw', height: '100vh' }}>
-      <ReactFlow nodes={nodes} edges={edges} fitView />
+    <div style={{ padding: 24, maxWidth: 900 }}>
+      {/* Header */}
+      <h2>Executing Test Cases</h2>
+      <div style={{ marginBottom: 12, color: '#555' }}>
+        TC-{String(currentTestCase).padStart(2, '0')} / {TOTAL_TEST_CASES}
+      </div>
+
+      {/* Overall Progress */}
+      <div style={{ marginBottom: 24 }}>
+        <div
+          style={{
+            height: 8,
+            background: '#E5E7EB',
+            borderRadius: 4,
+          }}
+        >
+          <div
+            style={{
+              width: `${progressPercent}%`,
+              height: '100%',
+              background: '#22C55E',
+              borderRadius: 4,
+              transition: 'width 0.4s ease',
+            }}
+          />
+        </div>
+        <div style={{ fontSize: 12, marginTop: 4 }}>
+          {progressPercent}%
+        </div>
+      </div>
+
+      {/* Step Flow */}
+      <div style={{ display: 'flex', gap: 24, marginBottom: 32 }}>
+        {steps.map((step) => {
+          const status = getStepStatus(step.id);
+          const Icon = step.icon;
+
+          const colors = {
+            pending: '#D1D5DB',
+            running: '#FB923C',
+            done: '#22C55E',
+          };
+
+          return (
+            <div
+              key={step.id}
+              style={{
+                flex: 1,
+                padding: 16,
+                borderRadius: 12,
+                background: colors[status],
+                color: '#111',
+                textAlign: 'center',
+                transition: 'background 0.3s ease',
+              }}
+            >
+              <Icon size={28} />
+              <div style={{ fontWeight: 600, marginTop: 8 }}>
+                {step.id}. {step.label}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Action */}
+      <button
+        disabled={running}
+        onClick={() => {
+          setCurrentTestCase(1);
+          setCurrentStep(null);
+          setRunning(true);
+        }}
+        style={{
+          padding: '10px 20px',
+          borderRadius: 8,
+          border: 'none',
+          background: '#2563EB',
+          color: 'white',
+          cursor: running ? 'not-allowed' : 'pointer',
+        }}
+      >
+        Start Run
+      </button>
     </div>
   );
 }
+
+const delay = (ms: number) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
